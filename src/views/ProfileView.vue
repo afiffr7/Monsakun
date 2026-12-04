@@ -1,14 +1,41 @@
 <script setup>
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useMonsakunStore } from '@/stores/monsakun'
+import { useAuthStore } from '@/stores/auth'
 import GirlAvatar from '@/components/GirlAvatar.vue'
 import TipBanner from '@/components/TipBanner.vue'
 
 const store = useMonsakunStore()
+const auth = useAuthStore()
+const router = useRouter()
+const signOutError = ref('')
+const displayName = computed(
+  () => auth.profile?.username || auth.user?.user_metadata?.username || 'Siswa Monsakun'
+)
+
+async function signOut() {
+  signOutError.value = ''
+  try {
+    const { error } = await auth.signOut()
+    if (error) {
+      signOutError.value = error.message
+      return
+    }
+    await router.replace({ name: 'login' })
+  } catch (error) {
+    signOutError.value =
+      error instanceof Error ? error.message : 'Tidak dapat keluar dari akun.'
+  }
+}
 </script>
 
 <template>
   <section class="profile-page">
-    <h1 class="profile-page-title">Profil saya</h1>
+    <div class="profile-page-heading">
+      <h1 class="profile-page-title">Profil saya</h1>
+      <button type="button" class="profile-signout-btn" @click="signOut">Keluar</button>
+    </div>
 
     <div class="profile-layout">
       <!-- Left Identity Card -->
@@ -16,7 +43,7 @@ const store = useMonsakunStore()
         <div class="profile-avatar-wrap">
           <GirlAvatar />
         </div>
-        <h2 class="profile-name">{{ store.profile.name }}</h2>
+        <h2 class="profile-name">{{ displayName }}</h2>
         <p class="profile-motto">{{ store.profile.motto }}</p>
         <span class="profile-grade-badge">{{ store.profile.grade }}</span>
       </div>
@@ -80,8 +107,8 @@ const store = useMonsakunStore()
 
           <div class="profile-detail-list">
             <div class="profile-detail-row">
-              <span class="profile-detail-label">Nama lengkap</span>
-              <span class="profile-detail-value">{{ store.profile.name }}</span>
+              <span class="profile-detail-label">Nama pengguna</span>
+              <span class="profile-detail-value">{{ displayName }}</span>
             </div>
             <div class="profile-detail-row">
               <span class="profile-detail-label">Kelas</span>
@@ -96,6 +123,13 @@ const store = useMonsakunStore()
       </div>
     </div>
 
+    <p v-if="auth.profileError" class="profile-auth-error" role="alert">
+      {{ auth.profileError }}
+    </p>
+    <p v-if="signOutError" class="profile-auth-error" role="alert">
+      {{ signOutError }}
+    </p>
+
     <div class="profile-tip-desktop">
       <TipBanner />
     </div>
@@ -103,3 +137,36 @@ const store = useMonsakunStore()
 </template>
 
 <style src="@/styles/profile.css"></style>
+
+<style scoped>
+.profile-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.profile-signout-btn {
+  padding: 9px 14px;
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.profile-signout-btn:hover {
+  border-color: var(--color-primary-border);
+  color: var(--color-primary);
+}
+
+.profile-auth-error {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  font-size: 0.88rem;
+}
+</style>

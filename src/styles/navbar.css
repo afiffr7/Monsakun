@@ -116,6 +116,52 @@
   color: var(--color-text-muted);
 }
 
+.nav-auth-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.nav-login-link {
+  color: var(--color-primary);
+}
+
+.nav-register-link {
+  padding: 9px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+  color: var(--color-text-white);
+}
+
+.nav-logout-button {
+  padding: 8px 12px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.nav-logout-button:hover {
+  background: var(--color-bg-warm);
+  color: var(--color-text-dark);
+}
+
+.nav-action-error {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: max(24px, calc((100vw - 1120px) / 2));
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--color-error-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  font-size: 0.8rem;
+}
+
 /* Mobile Brand Header (shown only on Home mobile) */
 .mobile-home-brand {
   display: none;
