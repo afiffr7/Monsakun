@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import GirlAvatar from '@/components/GirlAvatar.vue'
+import Avatar from '@/components/Avatar.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -56,7 +56,7 @@ async function signOut() {
 
       <RouterLink v-if="auth.user" to="/profil" class="nav-user-chip">
         <span class="nav-user-avatar">
-          <GirlAvatar />
+          <Avatar />
         </span>
         <span class="nav-user-meta">
           <span class="nav-user-name">{{ displayName }}</span>

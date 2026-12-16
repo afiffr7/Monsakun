@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMonsakunStore } from '@/stores/monsakun'
 import { useAuthStore } from '@/stores/auth'
-import GirlAvatar from '@/components/GirlAvatar.vue'
+import Avatar from '@/components/Avatar.vue'
 import TipBanner from '@/components/TipBanner.vue'
 
 const store = useMonsakunStore()
@@ -41,7 +41,7 @@ async function signOut() {
       <!-- Left Identity Card -->
       <div class="profile-identity-card">
         <div class="profile-avatar-wrap">
-          <GirlAvatar />
+          <Avatar />
         </div>
         <h2 class="profile-name">{{ displayName }}</h2>
         <p class="profile-motto">{{ store.profile.motto }}</p>
