@@ -1,12 +1,22 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useMonsakunStore } from '@/stores/monsakun'
 import Avatar from '@/components/Avatar.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
+const store = useMonsakunStore()
 const authActionError = ref('')
+
+watch(
+  () => auth.user?.id ?? null,
+  (userId) => {
+    store.syncProfileForUser(userId)
+  },
+  { immediate: true }
+)
 
 const isHomeActive = computed(() => route.name === 'home' || route.name === 'challenge')
 const isProfileActive = computed(() => route.name === 'profile')
@@ -14,6 +24,7 @@ const showMobileHomeBrand = computed(() => route.name === 'home')
 const displayName = computed(
   () => auth.profile?.username || auth.user?.user_metadata?.username || 'Profil'
 )
+const displayGrade = computed(() => store.profile.grade || 'Siswa Monsakun')
 
 async function signOut() {
   authActionError.value = ''
@@ -60,7 +71,7 @@ async function signOut() {
         </span>
         <span class="nav-user-meta">
           <span class="nav-user-name">{{ displayName }}</span>
-          <span class="nav-user-grade">Siswa Monsakun</span>
+          <span class="nav-user-grade">{{ displayGrade }}</span>
         </span>
       </RouterLink>
       <div v-else class="nav-auth-links">

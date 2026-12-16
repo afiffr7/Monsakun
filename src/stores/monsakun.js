@@ -3,7 +3,8 @@ import { defineStore } from 'pinia'
 import { CHALLENGE_CATEGORIES, CHALLENGE_LEVELS } from '@/data/challenges'
 
 const STORAGE_KEY = 'monsakun-progress-v1'
-const DEFAULT_COMPLETED = ['penjumlahan-1', 'penjumlahan-2', 'penjumlahan-3']
+const PROFILE_STORAGE_PREFIX = 'monsakun-profile-v1'
+const DEFAULT_COMPLETED = []
 
 function loadSavedProgress() {
   try {
@@ -17,13 +18,34 @@ function loadSavedProgress() {
   }
 }
 
+function getProfileStorageKey(userId) {
+  return userId ? `${PROFILE_STORAGE_PREFIX}:${userId}` : PROFILE_STORAGE_PREFIX
+}
+
+function loadSavedProfileDetails(userId) {
+  try {
+    const raw = localStorage.getItem(getProfileStorageKey(userId))
+    if (!raw) return { grade: '', school: '' }
+    const parsed = JSON.parse(raw)
+    return {
+      grade: typeof parsed?.grade === 'string' ? parsed.grade : '',
+      school: typeof parsed?.school === 'string' ? parsed.school : '',
+    }
+  } catch {
+    return { grade: '', school: '' }
+  }
+}
+
 export const useMonsakunStore = defineStore('monsakun', () => {
+  const activeUserId = ref(null)
+  const initialDetails = loadSavedProfileDetails(null)
+
   const profile = ref({
     name: 'Alya Putri',
     shortName: 'Alya',
     motto: 'Pelajar kecil, pemimpi besar.',
-    grade: '3 SD',
-    school: 'SD Nusantara',
+    grade: initialDetails.grade,
+    school: initialDetails.school,
   })
 
   const completedLevelIds = ref(loadSavedProgress())
@@ -44,15 +66,6 @@ export const useMonsakunStore = defineStore('monsakun', () => {
 
   const learningPoints = computed(() => completedLevelIds.value.length * 10)
 
-  const activeChallengesCount = computed(() => {
-    const activeCats = new Set()
-    for (const id of completedLevelIds.value) {
-      const cat = id.split('-')[0]
-      if (cat) activeCats.add(cat)
-    }
-    return activeCats.size
-  })
-
   function isLevelCompleted(levelId) {
     return completedLevelIds.value.includes(levelId)
   }
@@ -69,9 +82,28 @@ export const useMonsakunStore = defineStore('monsakun', () => {
     return levels.filter((lvl) => completedLevelIds.value.includes(lvl.id)).length
   }
 
-  function resetProgress() {
-    completedLevelIds.value = []
-    persist()
+  function syncProfileForUser(userId) {
+    const normalizedId = userId || null
+    if (activeUserId.value === normalizedId) return
+    activeUserId.value = normalizedId
+    const saved = loadSavedProfileDetails(normalizedId)
+    profile.value.grade = saved.grade
+    profile.value.school = saved.school
+  }
+
+  function updateProfileDetails({ grade, school }) {
+    const nextGrade = typeof grade === 'string' ? grade.trim() : ''
+    const nextSchool = typeof school === 'string' ? school.trim() : ''
+    profile.value.grade = nextGrade
+    profile.value.school = nextSchool
+    try {
+      localStorage.setItem(
+        getProfileStorageKey(activeUserId.value),
+        JSON.stringify({ grade: nextGrade, school: nextSchool })
+      )
+    } catch {
+      // ignore storage errors in restricted environments
+    }
   }
 
   function evaluateStory(levelObj, slotCardIds) {
@@ -154,11 +186,11 @@ export const useMonsakunStore = defineStore('monsakun', () => {
     totalLevelsCount,
     completedCount,
     learningPoints,
-    activeChallengesCount,
     isLevelCompleted,
     markLevelCompleted,
     getCategoryCompletedCount,
-    resetProgress,
+    syncProfileForUser,
+    updateProfileDetails,
     evaluateStory,
   }
 })

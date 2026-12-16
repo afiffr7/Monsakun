@@ -15,7 +15,7 @@ function openChallenge(categoryId) {
 <template>
   <section class="home-page">
     <div class="home-greeting">
-      <h1 class="home-greeting-title">Halo, {{ store.profile.shortName }}! 👋</h1>
+      <h1 class="home-greeting-title">Halo! 👋</h1>
       <p class="home-greeting-subtitle">Siap merangkai cerita matematika?</p>
     </div>
 

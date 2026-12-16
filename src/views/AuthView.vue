@@ -58,8 +58,7 @@ async function submit() {
         }
         await router.replace(redirectTarget.value)
       } else {
-        errorMessage.value =
-          'Supabase masih meminta verifikasi email. Agar login username bisa dipakai, minta pengelola menonaktifkan konfirmasi email, hapus akun yang belum terkonfirmasi, lalu daftar kembali.'
+        errorMessage.value = 'Supabase masih meminta verifikasi email. Agar login username bisa dipakai, minta pengelola menonaktifkan konfirmasi email, hapus akun yang belum terkonfirmasi, lalu daftar kembali.'
       }
       return
     }
@@ -82,8 +81,7 @@ async function submit() {
 
     await router.replace(redirectTarget.value)
   } catch (error) {
-    errorMessage.value =
-      error instanceof Error ? error.message : 'Terjadi kesalahan saat menghubungi Supabase.'
+    errorMessage.value = error instanceof Error ? error.message : 'Terjadi kesalahan saat menghubungi Supabase.'
   } finally {
     loading.value = false
   }
@@ -121,7 +119,7 @@ async function submit() {
             minlength="3"
             maxlength="50"
             pattern="[A-Za-z0-9_-]{3,50}"
-            placeholder="Contoh: alya4"
+            placeholder="Masukkan username"
             required
           >
         </label>
