@@ -1,21 +1,36 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { CHALLENGE_CATEGORIES, CHALLENGE_LEVELS } from '@/data/challenges'
+import { useAuthStore } from '@/stores/auth'
+import { supabase } from '../../utils/supabase'
 
-const STORAGE_KEY = 'monsakun-progress-v1'
 const PROFILE_STORAGE_PREFIX = 'monsakun-profile-v1'
-const DEFAULT_COMPLETED = []
 
-function loadSavedProgress() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return [...DEFAULT_COMPLETED]
-    const parsed = JSON.parse(raw)
-    if (Array.isArray(parsed)) return parsed
-    return [...DEFAULT_COMPLETED]
-  } catch {
-    return [...DEFAULT_COMPLETED]
-  }
+const CATEGORY_TO_TYPE = {
+  penjumlahan: 1,
+  pengurangan: 2,
+  campuran: 3,
+}
+
+const TYPE_TO_CATEGORY = {
+  1: 'penjumlahan',
+  2: 'pengurangan',
+  3: 'campuran',
+}
+
+function parseLevelId(levelId) {
+  if (typeof levelId !== 'string') return null
+  const [category, levelStr] = levelId.split('-')
+  const type = CATEGORY_TO_TYPE[category]
+  const level = Number(levelStr)
+  if (!type || !Number.isInteger(level) || level < 1 || level > 10) return null
+  return { type, level }
+}
+
+function formatLevelId(type, level) {
+  const category = TYPE_TO_CATEGORY[type]
+  if (!category || !Number.isInteger(level)) return null
+  return `${category}-${level}`
 }
 
 function getProfileStorageKey(userId) {
@@ -37,6 +52,7 @@ function loadSavedProfileDetails(userId) {
 }
 
 export const useMonsakunStore = defineStore('monsakun', () => {
+  const auth = useAuthStore()
   const activeUserId = ref(null)
   const initialDetails = loadSavedProfileDetails(null)
 
@@ -48,15 +64,10 @@ export const useMonsakunStore = defineStore('monsakun', () => {
     school: initialDetails.school,
   })
 
-  const completedLevelIds = ref(loadSavedProgress())
-
-  function persist() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(completedLevelIds.value))
-    } catch {
-      // ignore storage errors in restricted environments
-    }
-  }
+  const completedLevelIds = ref([])
+  const progressLoading = ref(false)
+  const progressSaving = ref(false)
+  const progressError = ref('')
 
   const totalLevelsCount = computed(() =>
     CHALLENGE_CATEGORIES.reduce((sum, cat) => sum + cat.totalLevels, 0)
@@ -70,10 +81,96 @@ export const useMonsakunStore = defineStore('monsakun', () => {
     return completedLevelIds.value.includes(levelId)
   }
 
-  function markLevelCompleted(levelId) {
-    if (!completedLevelIds.value.includes(levelId)) {
-      completedLevelIds.value.push(levelId)
-      persist()
+  async function fetchCompletedLevels(userId = auth.user?.id ?? null) {
+    progressError.value = ''
+
+    if (!userId) {
+      completedLevelIds.value = []
+      progressLoading.value = false
+      return
+    }
+
+    progressLoading.value = true
+    try {
+      const { data, error } = await supabase
+        .from('level')
+        .select('type, level')
+        .eq('user_id', userId)
+
+      if ((auth.user?.id ?? null) !== userId) return
+
+      if (error) {
+        progressError.value = error.message
+        return
+      }
+
+      const ids = []
+      for (const row of data || []) {
+        const levelId = formatLevelId(row.type, row.level)
+        if (levelId && !ids.includes(levelId)) {
+          ids.push(levelId)
+        }
+      }
+      completedLevelIds.value = ids
+    } catch (error) {
+      if ((auth.user?.id ?? null) === userId) {
+        progressError.value =
+          error instanceof Error ? error.message : 'Gagal memuat progres level dari Supabase.'
+      }
+    } finally {
+      if ((auth.user?.id ?? null) === userId) {
+        progressLoading.value = false
+      }
+    }
+  }
+
+  async function refreshCompletedLevels() {
+    await fetchCompletedLevels(auth.user?.id ?? null)
+  }
+
+  async function markLevelCompleted(levelId) {
+    progressError.value = ''
+
+    const userId = auth.user?.id
+    if (!userId) {
+      return { saved: false, reason: 'unauthenticated' }
+    }
+
+    const parsed = parseLevelId(levelId)
+    if (!parsed) {
+      return { saved: false, error: 'Level tidak valid.' }
+    }
+
+    if (completedLevelIds.value.includes(levelId)) {
+      return { saved: true, alreadyCompleted: true }
+    }
+
+    progressSaving.value = true
+    try {
+      const { error } = await supabase.from('level').insert({
+        user_id: userId,
+        type: parsed.type,
+        level: parsed.level,
+      })
+
+      if (error && error.code !== '23505') {
+        progressError.value = error.message
+        return { saved: false, error: error.message }
+      }
+
+      if (!completedLevelIds.value.includes(levelId)) {
+        completedLevelIds.value = [...completedLevelIds.value, levelId]
+      }
+
+      await auth.refreshProfile()
+      return { saved: true }
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Gagal menyimpan progres level ke Supabase.'
+      progressError.value = message
+      return { saved: false, error: message }
+    } finally {
+      progressSaving.value = false
     }
   }
 
@@ -106,6 +203,15 @@ export const useMonsakunStore = defineStore('monsakun', () => {
     }
   }
 
+  watch(
+    () => auth.user?.id ?? null,
+    (userId) => {
+      syncProfileForUser(userId)
+      void fetchCompletedLevels(userId)
+    },
+    { immediate: true }
+  )
+
   function evaluateStory(levelObj, slotCardIds) {
     if (!levelObj) {
       return { isCorrect: false, title: 'Data tidak ditemukan', message: 'Level tidak valid.' }
@@ -127,7 +233,6 @@ export const useMonsakunStore = defineStore('monsakun', () => {
       )
 
     if (matchesPrimary || matchesAlternative) {
-      markLevelCompleted(levelObj.id)
       return {
         isCorrect: true,
         title: 'Cerita Tepat!',
@@ -183,10 +288,15 @@ export const useMonsakunStore = defineStore('monsakun', () => {
   return {
     profile,
     completedLevelIds,
+    progressLoading,
+    progressSaving,
+    progressError,
     totalLevelsCount,
     completedCount,
     learningPoints,
     isLevelCompleted,
+    fetchCompletedLevels,
+    refreshCompletedLevels,
     markLevelCompleted,
     getCategoryCompletedCount,
     syncProfileForUser,

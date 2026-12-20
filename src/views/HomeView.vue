@@ -1,4 +1,5 @@
 <script setup>
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMonsakunStore } from '@/stores/monsakun'
 import { CHALLENGE_CATEGORIES } from '@/data/challenges'
@@ -6,6 +7,10 @@ import TipBanner from '@/components/TipBanner.vue'
 
 const router = useRouter()
 const store = useMonsakunStore()
+
+onMounted(() => {
+  void store.refreshCompletedLevels()
+})
 
 function openChallenge(categoryId) {
   router.push({ name: 'challenge', params: { category: categoryId } })

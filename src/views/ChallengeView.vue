@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CHALLENGE_CATEGORIES, CHALLENGE_LEVELS } from '@/data/challenges'
 import { useMonsakunStore } from '@/stores/monsakun'
@@ -27,6 +27,7 @@ const currentLevel = computed(() => levels.value[currentLevelIndex.value] || lev
 const slotCardIds = ref([])
 const poolCardIds = ref([])
 const feedback = ref(null)
+const saveNotice = ref(null)
 
 // Drag and drop state (HTML5 + Touch/Pointer fallback)
 const draggingItem = ref(null) // { cardId, source: 'pool' | 'slot', sourceSlotIndex?: number }
@@ -55,6 +56,7 @@ function loadLevel(levelObj) {
   const placedSet = new Set(initial.filter(Boolean))
   poolCardIds.value = levelObj.cards.map((c) => c.id).filter((id) => !placedSet.has(id))
   feedback.value = null
+  saveNotice.value = null
   dragOverSlotIndex.value = null
   isDragOverPool.value = false
 }
@@ -124,6 +126,7 @@ function resetCurrentLevel() {
 function moveCardToSlot(cardId, source, sourceSlotIndex, targetSlotIndex) {
   if (!cardId) return
   feedback.value = null
+  saveNotice.value = null
 
   const targetExisting = slotCardIds.value[targetSlotIndex]
 
@@ -147,6 +150,7 @@ function moveCardToSlot(cardId, source, sourceSlotIndex, targetSlotIndex) {
 function moveCardToPool(cardId, source, sourceSlotIndex) {
   if (!cardId || source !== 'slot' || typeof sourceSlotIndex !== 'number') return
   feedback.value = null
+  saveNotice.value = null
   const nextSlots = [...slotCardIds.value]
   nextSlots[sourceSlotIndex] = null
   slotCardIds.value = nextSlots
@@ -331,13 +335,36 @@ function cleanupTouchDrag() {
   window.removeEventListener('pointercancel', cleanupTouchDrag)
 }
 
+onMounted(() => {
+  void store.refreshCompletedLevels()
+})
+
 onBeforeUnmount(() => {
   cleanupTouchDrag()
 })
 
-function checkStory() {
-  if (!isStoryComplete.value) return
-  feedback.value = store.evaluateStory(currentLevel.value, slotCardIds.value)
+async function checkStory() {
+  if (!isStoryComplete.value || store.progressSaving) return
+  saveNotice.value = null
+  const result = store.evaluateStory(currentLevel.value, slotCardIds.value)
+  feedback.value = result
+
+  if (result.isCorrect) {
+    const saveResult = await store.markLevelCompleted(currentLevel.value.id)
+    if (!saveResult.saved) {
+      if (saveResult.reason === 'unauthenticated') {
+        saveNotice.value = {
+          type: 'info',
+          text: 'Masuk ke akun untuk menyimpan progres level ke database.',
+        }
+      } else if (saveResult.error) {
+        saveNotice.value = {
+          type: 'error',
+          text: `Gagal menyimpan level ke Supabase: ${saveResult.error}`,
+        }
+      }
+    }
+  }
 }
 
 const hasNextLevel = computed(() => currentLevelIndex.value < levels.value.length - 1)
@@ -526,14 +553,14 @@ function getSlotStatusClass(index) {
         <button
           type="button"
           class="check-story-btn"
-          :class="isStoryComplete ? 'is-ready' : 'is-disabled'"
-          :disabled="!isStoryComplete"
+          :class="isStoryComplete && !store.progressSaving ? 'is-ready' : 'is-disabled'"
+          :disabled="!isStoryComplete || store.progressSaving"
           @click="checkStory"
         >
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="20 6 9 17 4 12" />
           </svg>
-          <span>Periksa cerita</span>
+          <span>{{ store.progressSaving ? 'Menyimpan...' : 'Periksa cerita' }}</span>
         </button>
 
         <!-- Evaluation Feedback -->
@@ -556,6 +583,13 @@ function getSlotStatusClass(index) {
             <h3 class="feedback-title">{{ feedback.title }}</h3>
           </div>
           <p class="feedback-message">{{ feedback.message }}</p>
+          <p
+            v-if="saveNotice"
+            class="feedback-save-notice"
+            :class="saveNotice.type === 'error' ? 'is-error' : 'is-info'"
+          >
+            {{ saveNotice.text }}
+          </p>
 
           <button
             v-if="feedback.isCorrect && hasNextLevel"

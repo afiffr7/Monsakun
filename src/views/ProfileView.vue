@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useMonsakunStore } from '@/stores/monsakun'
 import { useAuthStore } from '@/stores/auth'
@@ -26,6 +26,10 @@ watch(
   },
   { immediate: true }
 )
+
+onMounted(() => {
+  void store.refreshCompletedLevels()
+})
 
 function startEdit() {
   draftGrade.value = store.profile.grade
@@ -189,6 +193,9 @@ async function signOut() {
       </div>
     </div>
 
+    <p v-if="store.progressError" class="profile-auth-error" role="alert">
+      {{ store.progressError }}
+    </p>
     <p v-if="auth.profileError" class="profile-auth-error" role="alert">
       {{ auth.profileError }}
     </p>

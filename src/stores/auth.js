@@ -92,6 +92,12 @@ export const useAuthStore = defineStore('auth', () => {
     return { error }
   }
 
+  async function refreshProfile() {
+    if (user.value?.id) {
+      await loadProfile(user.value.id)
+    }
+  }
+
   return {
     user,
     profile,
@@ -101,5 +107,6 @@ export const useAuthStore = defineStore('auth', () => {
     initialize,
     signOut,
     refreshSession,
+    refreshProfile,
   }
 })

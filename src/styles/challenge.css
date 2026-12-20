@@ -563,6 +563,25 @@
   margin: 0;
 }
 
+.feedback-save-notice {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.feedback-save-notice.is-info {
+  background-color: rgba(19, 96, 72, 0.08);
+  color: var(--color-primary);
+}
+
+.feedback-save-notice.is-error {
+  background-color: var(--color-error-bg);
+  color: var(--color-error-text);
+  border: 1px solid var(--color-error-border);
+}
+
 .feedback-next-btn {
   align-self: flex-start;
   background-color: var(--color-primary);
