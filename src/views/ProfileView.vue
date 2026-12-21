@@ -210,36 +210,3 @@ async function signOut() {
 </template>
 
 <style src="@/styles/profile.css"></style>
-
-<style scoped>
-.profile-page-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.profile-signout-btn {
-  padding: 9px 14px;
-  border: 1px solid var(--color-border-light);
-  border-radius: var(--radius-pill);
-  color: var(--color-text-muted);
-  font-size: 0.84rem;
-  font-weight: 700;
-}
-
-.profile-signout-btn:hover {
-  border-color: var(--color-primary-border);
-  color: var(--color-primary);
-}
-
-.profile-auth-error {
-  margin: 18px 0 0;
-  padding: 12px 14px;
-  border: 1px solid var(--color-error-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-error-bg);
-  color: var(--color-error-text);
-  font-size: 0.88rem;
-}
-</style>
